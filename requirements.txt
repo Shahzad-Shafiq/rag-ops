@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+httpx
+tenacity
+qdrant-client
+sentence-transformers==3.3.1
+transformers==4.46.3
+langchain-text-splitters
+pymupdf
+redis
+openai
+prometheus-client
+prometheus-fastapi-instrumentator
+python-json-logger
+python-multipart
+python-dotenv
+einops
