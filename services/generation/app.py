@@ -41,7 +41,8 @@ class GenerateRequest(BaseModel):
        stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8), reraise=True)
 def call_llm(messages):
     return client.chat.completions.create(model=MODEL, messages=messages,
-                                          temperature=0.1, max_tokens=512)
+                                          temperature=0.1, max_tokens=2048,
+                                          reasoning_effort='low')
 
 
 @app.post('/generate')
