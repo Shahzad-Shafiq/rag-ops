@@ -1,4 +1,10 @@
+import os
+import time
+
 import httpx
+
+# Groq free tier for gpt-oss-20b allows ~8K tokens/min (~2 RAG questions/min), so pace the questions.
+DELAY_S = float(os.environ.get('ASK_DELAY', '25'))
 
 QUESTIONS = [
     'What risks are covered under the motor insurance policy?',
@@ -13,7 +19,9 @@ QUESTIONS = [
     'What is the price of Bitcoin today?',
 ]
 
-for q in QUESTIONS:
+for i, q in enumerate(QUESTIONS):
+    if i:
+        time.sleep(DELAY_S)
     resp = httpx.post('http://localhost:8080/query', json={'question': q}, timeout=90)
     print('\nQ:', q)
     if resp.status_code != 200:

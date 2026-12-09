@@ -27,7 +27,9 @@ LLM_ERRORS = Counter('llm_errors_total', 'Failed LLM calls after retries', ['err
 
 NO_ANSWER = "I don't have enough information in the policy documents to answer that."
 SYSTEM = ('You answer questions about UBL Insurers policy documents. '
-          'Use ONLY the numbered context passages. Cite every fact with its number, like [1] or [2]. '
+          'Use ONLY the numbered context passages. Cite every fact with its passage number in square brackets, like [1] or [2]; '
+          'never cite file names or page numbers instead of the bracket number. '
+          'Do not use tables; answer in short sentences or bullet points, each ending with its citation. '
           'If the passages do not contain the answer, reply exactly: ' + NO_ANSWER +
           ' Never use outside knowledge.')
 
@@ -38,7 +40,7 @@ class GenerateRequest(BaseModel):
 
 
 @retry(retry=retry_if_exception_type((APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)),
-       stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8), reraise=True)
+       stop=stop_after_attempt(4), wait=wait_exponential(min=2, max=15), reraise=True)
 def call_llm(messages):
     return client.chat.completions.create(model=MODEL, messages=messages,
                                           temperature=0.1, max_tokens=2048,

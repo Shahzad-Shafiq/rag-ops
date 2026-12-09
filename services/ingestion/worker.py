@@ -14,8 +14,8 @@ from services.ingestion.chunker import chunk_blocks
 from services.ingestion.parser import parse_pdf
 
 log = get_logger('ingestion-worker')
-r = redis.Redis.from_url(os.environ['REDIS_URL'])
-qd = QdrantClient(url=os.environ['QDRANT_URL'], timeout=60)
+r = redis.Redis.from_url(os.environ['REDIS_URL'], socket_timeout=30, health_check_interval=30)
+qd = QdrantClient(url=os.environ['QDRANT_URL'], timeout=300)  # Qdrant can be slow while embedding uses the CPU
 DOCS = Counter('ingest_documents_total', 'Documents processed', ['status'])
 CHUNKS = Counter('ingest_chunks_total', 'Chunks indexed')
 DOC_TIME = Histogram('ingest_document_seconds', 'Time to index one document')
@@ -28,6 +28,12 @@ def embed(texts, rid):
                       headers={'X-Request-ID': rid}, timeout=120)
     resp.raise_for_status()
     return resp.json()['vectors']
+
+
+@retry(stop=stop_after_attempt(4), wait=wait_exponential(min=2, max=20), reraise=True)
+def save_points(collection, points):
+    # safe to retry: point IDs are uuid5(doc_id:chunk_index), so a repeat overwrites
+    qd.upsert(collection, points=points, wait=True)
 
 
 def already_indexed(job) -> bool:
@@ -44,8 +50,8 @@ def process(job, rid):
     if policy_type not in POLICY_TYPES:
         policy_type = 'other'
     chunks = chunk_blocks(parse_pdf(job['path']), job['size'], job['overlap'])
-    for i in range(0, len(chunks), 32):
-        batch = chunks[i:i + 32]
+    for i in range(0, len(chunks), 16):
+        batch = chunks[i:i + 16]
         vectors = embed([c['text'] for c in batch], rid)
         points = [models.PointStruct(
             id=str(uuid.uuid5(uuid.NAMESPACE_URL, f"{job['doc_id']}:{c['chunk_index']}")),
@@ -53,7 +59,7 @@ def process(job, rid):
             payload={'doc_id': job['doc_id'], 'file_name': job['file_name'], 'policy_type': policy_type,
                      'page': c['page'], 'section': c['section'], 'chunk_index': c['chunk_index'],
                      'text': c['text']}) for c, v in zip(batch, vectors)]
-        qd.upsert(job['collection'], points=points, wait=True)
+        save_points(job['collection'], points)
         CHUNKS.inc(len(points))
     return len(chunks)
 
@@ -62,7 +68,10 @@ if __name__ == '__main__':
     start_http_server(9100)  # Prometheus scrapes the worker here
     log.info('worker started')
     while True:
-        _, raw = r.blpop('ingest_queue')
+        item = r.blpop('ingest_queue', timeout=10)  # wait at most 10 s, then loop again
+        if item is None:
+            continue
+        _, raw = item
         job, rid = json.loads(raw), str(uuid.uuid4())
         lock = f"lock:{job['collection']}:{job['doc_id']}"
         start = time.perf_counter()
@@ -77,7 +86,8 @@ if __name__ == '__main__':
             DOCS.labels('failed').inc()
             r.rpush('ingest_failed', raw)
             log.error('ingestion failed', extra={'request_id': rid, 'file_name': job['file_name'],
-                                                 'error': str(e)})
+                                                 'error': str(e), 'error_type': type(e).__name__,
+                                                 'error_module': type(e).__module__})
         finally:
             DOC_TIME.observe(time.perf_counter() - start)
             r.delete(lock)
