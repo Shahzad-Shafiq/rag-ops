@@ -23,6 +23,7 @@ class QueryRequest(BaseModel):
     question: str
     top_k: int = 5
     collection: str | None = None
+    generate: bool = True  # False = retrieval only, used by the Day 2 experiments (no LLM tokens)
 
 
 @app.post('/query')
@@ -38,7 +39,9 @@ def query(req: QueryRequest):
         ret = r.json()
         t1 = time.perf_counter()
         STAGE_LAT.labels('embed_retrieve').observe(t1 - t0)
-        if ret['abstain']:
+        if not req.generate:
+            answer, citations, abstained = '', [], ret['abstain']
+        elif ret['abstain']:
             answer, citations, abstained = ABSTAIN_MSG, [], True
         else:
             g = http.post('http://generation:8000/generate', headers=headers,
@@ -55,7 +58,10 @@ def query(req: QueryRequest):
         log.error('query failed', extra={'error': type(e).__name__})
         raise HTTPException(503, 'Service temporarily unavailable. Please retry.')
     total = time.perf_counter() - t0
-    outcome = 'abstained' if abstained else 'answered'
+    if not req.generate:
+        outcome = 'retrieval_only'
+    else:
+        outcome = 'abstained' if abstained else 'answered'
     QUERIES.labels(outcome).inc()
     QUERY_LAT.labels(outcome).observe(total)
     return {'request_id': rid, 'answer': answer, 'citations': citations, 'abstained': abstained,

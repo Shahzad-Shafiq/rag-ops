@@ -113,7 +113,11 @@ services:
 
   grafana:
     image: grafana/grafana:latest
-    environment: ['GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}']
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_AUTH_ANONYMOUS_ENABLED=true
+      - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
+      - GF_USERS_VIEWERS_CAN_EDIT=true
     volumes:
       - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./infra/grafana/dashboards:/var/lib/grafana/dashboards
@@ -136,5 +140,13 @@ services:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
     privileged: true
     volumes: ['/:/rootfs:ro', '/var/run:/var/run:ro', '/sys:/sys:ro', '/var/lib/docker/:/var/lib/docker:ro']
+
+  ragas:
+    build: ./infra/ragas
+    image: rag-ops-ragas:latest
+    profiles: [tools]
+    env_file: .env
+    working_dir: /app
+    volumes: ['./eval:/app/eval']
 
 volumes: {qdrant1: {}, qdrant2: {}, qdrant3: {}, redis: {}, prometheus: {}, grafana: {}}
