@@ -146,7 +146,6 @@ The seven required scenarios, how each is handled by design and how it is tested
 - Services reach Qdrant through `qdrant-1` only; if that node fails, retrieval stops although the data is still replicated on the other nodes.
 - Section detection is a heuristic for capitalised headings and can miss headings in other styles or in OCR text.
 - The abstention threshold was tuned on the 512-token collection only; other chunk sizes produce different score distributions.
-- Grafana has not been deployed to a public host; monitoring is shown live during the demonstration and anyone cloning the repository can reproduce the same dashboard locally with the deploy command in Appendix A.
 
 ## 10. Improvements
 
