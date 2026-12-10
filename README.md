@@ -4,7 +4,7 @@ MLOps Assignment 03. Group: Muhammad Shahzad Shafiq (BSDSF23M045) and Amir (BSDS
 
 A question-answering system over UBL Insurers policy wording PDFs. It answers only from the documents, cites file and page, and abstains when the documents don't contain the answer. Every component runs in its own container and can be scaled, monitored and tested independently.
 
-**Live monitoring (Grafana, read-only):** started for the live demonstration with `cloudflared tunnel --url http://localhost:3000` (prints a public `https://...trycloudflare.com` link). Dashboard: RAG folder → RAG System; logs: Explore → Loki.
+**Monitoring (Grafana):** shown live during the demonstration. The provisioned RAG dashboard (folder: RAG → RAG System) covers the required panels and the "Explore → Loki" view is used to trace one request across services. The stack has not been deployed to a public host, so no live URL is included; anyone cloning the repository can bring the same dashboard up on their own machine by running the deploy command below.
 
 ## Architecture
 
