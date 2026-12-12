@@ -30,10 +30,25 @@ LLM_ERRORS = Counter('llm_errors_total', 'Failed LLM calls after retries', ['err
 NO_ANSWER = "I don't have enough information in the policy documents to answer that."
 SYSTEM = ('You answer questions about UBL Insurers policy documents. '
           'Use ONLY the numbered context passages. Cite every fact with its passage number in square brackets, like [1] or [2]; '
-          'never cite file names or page numbers instead of the bracket number. '
+          'for several passages write [1][3], not [1, 3]. '
+          'Never cite file names or page numbers instead of the bracket number. '
           'Do not use tables; answer in short sentences or bullet points, each ending with its citation. '
           'If the passages do not contain the answer, reply exactly: ' + NO_ANSWER +
           ' Never use outside knowledge.')
+
+
+CITE_GROUP = re.compile(r'[\[【]\s*(\d+(?:\s*(?:[,;–\-]|and)\s*\d+)*)\s*(?:†[^\]】]*)?[\]】]')
+
+
+def parse_citations(answer: str, n_chunks: int) -> list[int]:
+    """Passage numbers cited in the answer: [1], [1][3], [1, 3], [1-3], 【2】 and 【2†source】."""
+    found = set()
+    for group in CITE_GROUP.findall(answer):
+        nums = [int(x) for x in re.findall(r'\d+', group)]
+        if re.search(r'[–\-]', group) and len(nums) == 2 and nums[0] <= nums[1]:
+            nums = list(range(nums[0], nums[1] + 1))
+        found.update(n for n in nums if 0 < n <= n_chunks)
+    return sorted(found)
 
 
 class GenerateRequest(BaseModel):
@@ -70,9 +85,17 @@ def generate(req: GenerateRequest):
     TOKENS.labels('output').inc(t_out)
     cost = t_in * PRICE_IN / 1e6 + t_out * PRICE_OUT / 1e6
     COST.inc(cost)
-    cited = sorted({int(n) for n in re.findall(r'\[(\d+)\]', answer) if 0 < int(n) <= len(req.chunks)})
+    cited = parse_citations(answer, len(req.chunks))
+    by_model = bool(cited)
+    if not cited and NO_ANSWER not in answer:
+        # The model answered but used no recognisable citation: fall back to the passages it was given,
+        # flagged so the response is honest about it.
+        cited = list(range(1, len(req.chunks) + 1))
     citations = [{'ref': n, 'file_name': req.chunks[n - 1]['file_name'],
-                  'page': req.chunks[n - 1]['page'], 'section': req.chunks[n - 1]['section']}
+                  'page': req.chunks[n - 1]['page'], 'section': req.chunks[n - 1]['section'],
+                  'cited_by_model': by_model}
                  for n in cited]
+    if not by_model and NO_ANSWER not in answer:
+        log.warning('answer without citations', extra={'n_chunks': len(req.chunks)})
     return {'answer': answer, 'citations': citations, 'tokens_in': t_in,
             'tokens_out': t_out, 'cost_usd': round(cost, 6)}
