@@ -1,6 +1,8 @@
+# One image for all Python services. Only `embedding` builds it (see below); the other
+# services reuse the local image instead of building 8 identical copies in parallel.
 x-app: &app
-  build: .
   image: rag-ops:latest
+  pull_policy: never
   env_file: .env
   restart: unless-stopped
 
@@ -49,6 +51,8 @@ services:
 
   embedding:
     <<: *app
+    build: .
+    pull_policy: build
     command: uvicorn services.embedding.app:app --host 0.0.0.0 --port 8000
     healthcheck:
       <<: *health
