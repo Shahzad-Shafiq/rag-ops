@@ -5,15 +5,16 @@ import time
 import httpx
 from prometheus_client import Counter, Histogram
 from pydantic import BaseModel
-from qdrant_client import QdrantClient, models
+from qdrant_client import models
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from common.logging_setup import get_logger, request_id_var
+from common.qdrant_pool import QdrantPool
 from common.service import create_app
 
 app = create_app('retrieval')
 log = get_logger('retrieval')
-qd = QdrantClient(url=os.environ['QDRANT_URL'], timeout=10)
+qd = QdrantPool(timeout=10)  # fails over to the next Qdrant node if one is down
 
 B = [0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5]
 EMB_LAT = Histogram('query_embedding_latency_seconds', 'Query embedding time', buckets=B)
@@ -65,8 +66,9 @@ def retrieve(req: RetrieveRequest):
     flt = None
     if types:
         flt = models.Filter(must=[models.FieldCondition(key='policy_type', match=models.MatchAny(any=types))])
-    points = qd.query_points(req.collection or os.environ['QDRANT_COLLECTION'],
-                             query=vector, query_filter=flt, limit=req.top_k, with_payload=True).points
+    collection = req.collection or os.environ['QDRANT_COLLECTION']
+    points = qd.call(lambda c: c.query_points(collection, query=vector, query_filter=flt,
+                                              limit=req.top_k, with_payload=True).points)
     RET_LAT.observe(time.perf_counter() - t1)
     chunks = [{**p.payload, 'score': round(p.score, 4)} for p in points]
     top = chunks[0]['score'] if chunks else 0.0
@@ -77,5 +79,6 @@ def retrieve(req: RetrieveRequest):
         ABSTAIN.inc()
     log.info('retrieved', extra={'top_score': top, 'abstain': abstain, 'policy_filter': types,
                                  'files': sorted({c['file_name'] for c in chunks}),
+                                 'doc_ids': sorted({c['doc_id'][:12] for c in chunks if c.get('doc_id')}),
                                  'n_chunks': len(chunks)})
     return {'chunks': chunks, 'abstain': abstain, 'top_score': top}

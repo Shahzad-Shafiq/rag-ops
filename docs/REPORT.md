@@ -14,7 +14,7 @@ We built a containerised Retrieval-Augmented Generation (RAG) system that answer
 
 ![Architecture](architecture.png)
 
-**Offline pipeline.** PDFs are uploaded (`POST /ingest`) or scanned from `data/raw` (`POST /ingest/scan`). The ingestion API computes each file's SHA-256 hash, skips duplicates and pushes a job onto a Redis list. Two or more ingestion workers take jobs with `BLPOP`, parse the PDF page by page, clean the text, detect section headings, split the text into token-based chunks, request embeddings from the embedding service in batches of 32 and upsert the vectors with their metadata into Qdrant.
+**Offline pipeline.** PDFs are uploaded (`POST /ingest`) or scanned from `data/raw` (`POST /ingest/scan`). The ingestion API computes each file's SHA-256 hash, skips duplicates and pushes a job onto a Redis list. Two or more ingestion workers take jobs with `BLPOP`, parse the PDF page by page, clean the text, detect section headings, split the text into token-based chunks, request embeddings from the embedding service in batches of 16 and upsert the vectors with their metadata into Qdrant.
 
 **Online pipeline.** A question enters through nginx (port 8080) and reaches one of the gateway replicas. The gateway creates or forwards an `X-Request-ID`, calls the retrieval service, which embeds the question through the embedding service and searches Qdrant. If the best similarity score is below the configured threshold, the gateway abstains without calling the LLM. Otherwise it sends the question and the numbered chunks to the generation service, which calls the LLM with a timeout and bounded retries and returns the answer with file-and-page citations, token counts and estimated cost.
 
@@ -44,7 +44,9 @@ Design decisions:
 | nginx resolving Docker DNS every 5 seconds | Newly scaled replicas receive traffic without restarting nginx |
 | Two-layer abstention: score threshold, then prompt rule | Off-topic questions never reach the LLM (no cost, low latency), and the LLM still refuses when the passages do not support an answer |
 | OpenAI-compatible LLM client | Switching between Groq and the mock LLM is a one-line environment change |
-| Timeouts everywhere and at most 3 retries with exponential backoff | A slow or failed dependency produces a fast, clean HTTP 503 instead of a hang |
+| Timeouts everywhere and at most 3 attempts with exponential backoff | A slow or failed dependency produces a fast, clean HTTP 503 instead of a hang |
+| Qdrant client with a list of all three node URLs (`common/qdrant_pool.py`) | No single Qdrant entry point: if one node is down, calls go to the next node |
+| No keep-alive between gateway and downstream services | Each call resolves Docker DNS again, so load spreads over all replicas |
 | Secrets only in `.env`, which is git-ignored | API keys never reach GitHub, images or logs |
 
 ## 3. Dataset and ingestion pipeline
@@ -63,7 +65,7 @@ Design decisions:
 
 ## 4. Online query pipeline
 
-Each request carries an `X-Request-ID` (created by nginx or the gateway) that every service forwards and writes into every log line. Retrieval returns the top-k chunks with their scores; the abstention threshold (`SCORE_THRESHOLD`) was tuned on Day 1 by placing it between the lowest score of real questions and the score of the off-topic "price of Bitcoin" question (0.62). The generation prompt numbers the passages, requires a citation such as `[1]` for every fact and prescribes an exact refusal sentence; citation numbers the model invents beyond the number of passages are discarded. Generation retries only on connection errors, timeouts, rate limits and server errors (3 tries, 1–8 s backoff) and then returns HTTP 503 with a short message.
+Each request carries an `X-Request-ID` (created by nginx or the gateway) that every service forwards and writes into every log line. Retrieval returns the top-k chunks with their scores; the abstention threshold (`SCORE_THRESHOLD`) was tuned on Day 1 by placing it between the lowest score of real questions and the score of the off-topic "price of Bitcoin" question (0.62). The generation prompt numbers the passages, requires a citation such as `[1]` for every fact and prescribes an exact refusal sentence; citation numbers the model invents beyond the number of passages are discarded. Generation retries only on connection errors, timeouts, rate limits and server errors (15 s timeout per call, at most 3 attempts, 1–8 s backoff, so the worst case stays below the gateway's 60 s timeout) and then returns HTTP 503 with a short message.
 
 ## 5. Monitoring and logging
 
@@ -98,7 +100,7 @@ Two levels, so that the free LLM tier is spent only where an LLM is needed:
 1. **Retrieval level, all 50 questions, no LLM.** `eval/collect.py --retrieval-only` calls `/query` with `generate: false`. For every answerable question, `eval/evalutil.py` computes page-level context precision (rank-aware, as in Ragas's ID-based context precision) and context recall from the reference pages, plus hit rate. Unanswerable and irrelevant questions measure abstention at the retrieval threshold. Retrieval latency is recorded per question.
 2. **End-to-end with Ragas.** `eval/collect.py --limit N` runs a fixed, category-stratified subset of N answerable questions plus all 10 unanswerable and irrelevant questions through the full pipeline. `eval/run_ragas.py` (Ragas 0.2.15 in its own container) scores faithfulness, answer relevancy and answer correctness, with `openai/gpt-oss-120b` as judge. The judge is a different model from the generator (`openai/gpt-oss-20b`) to reduce self-judging bias. Abstention is evaluated separately on the 10 unanswerable and irrelevant questions.
 
-The subset size follows from the Groq free plan (200,000 tokens per model per day, 8,000 tokens per minute; `docs/llm-limits.md`): Ragas uses about 6 judge calls and roughly 10,000 tokens per question, so N = 8 per configuration, with the judging split over the two team members' accounts.
+Because of the Groq free plan (200,000 tokens per model per day, 8,000 tokens per minute; `docs/llm-limits.md`) and roughly 10,000 judge tokens per question, the Ragas scoring is done in batches with `run_ragas.py --max 10 --resume`, alternating the two team members' judge keys, until all 40 answerable questions of the baseline (A) and the fixed 20-question subset of configuration C are scored.
 
 ### 6.3 Experiments
 
@@ -111,8 +113,10 @@ Three parameters are varied one at a time from the baseline (512 tokens, 10% ove
 | R_c512_o10_k10 | 512 | 10% | 10 | Retrieval, 50 questions |
 | R_c256_o10_k5 | 256 | 10% | 5 | Retrieval, 50 questions |
 | R_c512_o0_k5 | 512 | 0% | 5 | Retrieval, 50 questions |
-| A (baseline) | 512 | 10% | 5 | End-to-end + Ragas |
-| C | 512 | 10% | 10 | End-to-end + Ragas |
+| R_c512_o20_k5 | 512 | 20% | 5 | Retrieval, 50 questions |
+| R_c1024_o10_k5 | 1,024 | 10% | 5 | Retrieval, 50 questions |
+| A (baseline) | 512 | 10% | 5 | End-to-end, all 50 questions; Ragas on all 40 answerable |
+| C | 512 | 10% | 10 | End-to-end, fixed subset of 20 answerable + 10 unanswerable/irrelevant; Ragas on those 20 |
 
 `eval/summarize.py` combines all runs into `eval/results/summary.md` and two charts (retrieval quality and latency per configuration; Ragas scores per configuration).
 
@@ -141,16 +145,14 @@ The seven required scenarios, how each is handled by design and how it is tested
 
 ## 9. Limitations
 
-- The free Groq plan limits the end-to-end evaluation to a small question subset per configuration; retrieval-level metrics use all 50 questions.
+- The free Groq plan forces the Ragas scoring to run in batches over several hours, and limits end-to-end evaluation to two configurations; the other configurations are compared at retrieval level on all 50 questions.
 - All replicas run on one laptop, so horizontal scaling shares the same CPU and memory and cannot show true multi-machine gains.
-- Services reach Qdrant through `qdrant-1` only; if that node fails, retrieval stops although the data is still replicated on the other nodes.
 - Section detection is a heuristic for capitalised headings and can miss headings in other styles or in OCR text.
 - The abstention threshold was tuned on the 512-token collection only; other chunk sizes produce different score distributions.
 
 ## 10. Improvements
 
 - Deploy on Kubernetes across several machines with horizontal pod autoscaling on CPU and latency.
-- Give the Qdrant client a list of node URLs (or a load balancer in front of the cluster) to remove the single entry point.
 - Add a Redis semantic cache for repeated questions to cut LLM cost and latency.
 - Add hybrid dense and sparse search and a cross-encoder reranker to raise precision.
 - Move ingestion to RabbitMQ or Kafka with dead-letter queues and retries.
@@ -166,31 +168,47 @@ The seven required scenarios, how each is handled by design and how it is tested
 
 ## Appendix A. Reproducing every measurement
 
-Prerequisites: Docker Desktop running, `.env` created from `.env.example` with Groq keys, `python -m pip install httpx pandas matplotlib locust`.
+Prerequisites: Docker with Compose v2, `.env` created from `.env.example` (Groq keys and `GRAFANA_PASSWORD`), `python3 -m pip install httpx pandas matplotlib locust`.
 
 ```
+# 1. start and index the baseline collection
 docker compose up --build -d
 curl -X POST http://localhost:8080/ingest/scan
-docker compose run --rm init-qdrant python scripts/init_qdrant.py insurance_c256_o10
-docker compose run --rm init-qdrant python scripts/init_qdrant.py insurance_c512_o0
+
+# 2. extra collections for the chunk-size and overlap experiments
+for c in insurance_c256_o10 insurance_c512_o0 insurance_c512_o20 insurance_c1024_o10; do
+  docker compose run --rm init-qdrant python scripts/init_qdrant.py $c
+done
 curl -X POST "http://localhost:8080/ingest/scan?collection=insurance_c256_o10&size=256&overlap=26"
 curl -X POST "http://localhost:8080/ingest/scan?collection=insurance_c512_o0&size=512&overlap=0"
+curl -X POST "http://localhost:8080/ingest/scan?collection=insurance_c512_o20&size=512&overlap=102"
+curl -X POST "http://localhost:8080/ingest/scan?collection=insurance_c1024_o10&size=1024&overlap=102"
 
-python eval/collect.py R_c512_o10_k5 insurance_c512_o10 5 --retrieval-only
-python eval/collect.py R_c512_o10_k3 insurance_c512_o10 3 --retrieval-only
-python eval/collect.py R_c512_o10_k10 insurance_c512_o10 10 --retrieval-only
-python eval/collect.py R_c256_o10_k5 insurance_c256_o10 5 --retrieval-only
-python eval/collect.py R_c512_o0_k5 insurance_c512_o0 5 --retrieval-only
-python eval/collect.py A_c512_o10_k5 insurance_c512_o10 5 --limit 8
-python eval/collect.py C_c512_o10_k10 insurance_c512_o10 10 --limit 8
-docker compose --profile tools run --rm ragas python eval/run_ragas.py A_c512_o10_k5 --limit 8
-docker compose --profile tools run --rm ragas python eval/run_ragas.py C_c512_o10_k10 --limit 8 --key-var JUDGE_API_KEY_2
-python eval/summarize.py
+# 3. retrieval-level runs (no LLM tokens)
+python3 eval/collect.py R_c512_o10_k5  insurance_c512_o10  5  --retrieval-only
+python3 eval/collect.py R_c512_o10_k3  insurance_c512_o10  3  --retrieval-only
+python3 eval/collect.py R_c512_o10_k10 insurance_c512_o10  10 --retrieval-only
+python3 eval/collect.py R_c256_o10_k5  insurance_c256_o10  5  --retrieval-only
+python3 eval/collect.py R_c512_o0_k5   insurance_c512_o0   5  --retrieval-only
+python3 eval/collect.py R_c512_o20_k5  insurance_c512_o20  5  --retrieval-only
+python3 eval/collect.py R_c1024_o10_k5 insurance_c1024_o10 5  --retrieval-only
 
-# load tests: set LLM_BASE_URL=http://mock-llm:8000/v1 in .env, then
+# 4. end-to-end runs with the real LLM (A: all 50 questions; C: 20 answerable + 10 negative)
+python3 eval/collect.py A_c512_o10_k5  insurance_c512_o10 5  --sleep 25
+python3 eval/collect.py C_c512_o10_k10 insurance_c512_o10 10 --sleep 25 --limit 20
+
+# 5. Ragas in batches of 10; repeat each line (alternating keys) until it says "Nothing left to score"
+docker compose --profile tools run --rm ragas python eval/run_ragas.py A_c512_o10_k5  --llm-context --max 10 --resume
+docker compose --profile tools run --rm ragas python eval/run_ragas.py C_c512_o10_k10 --limit 20 --llm-context --max 10 --resume --key-var JUDGE_API_KEY_2
+python3 eval/summarize.py
+
+# 6. load tests: set LLM_BASE_URL=http://mock-llm:8000/v1 in .env, then
 docker compose up -d --force-recreate generation
-powershell -ExecutionPolicy Bypass -File loadtest\run_matrix.ps1
-python loadtest/plot_results.py
+bash loadtest/run_matrix.sh
+python3 loadtest/plot_results.py
+# real LLM: set LLM_BASE_URL back to https://api.groq.com/openai/v1, recreate generation, then
+bash loadtest/run_real.sh
+RES=loadtest/results/real python3 loadtest/plot_results.py
 ```
 
 Failure tests: see `docs/failure-tests.md`.

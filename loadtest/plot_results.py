@@ -12,7 +12,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 import pandas as pd  # noqa: E402
 
-RES = 'loadtest/results'
+RES = os.environ.get('RES', 'loadtest/results')  # RES=loadtest/results/real for the real-LLM runs
 PROJECT = os.environ.get('COMPOSE_PROJECT', 'rag-ops')
 
 

@@ -10,7 +10,10 @@ from common.service import create_app
 
 app = create_app('gateway')
 log = get_logger('gateway')
-http = httpx.Client(timeout=httpx.Timeout(45, connect=3))
+# No keep-alive: every call opens a new connection, so Docker DNS spreads calls over all
+# retrieval/generation replicas instead of pinning them to the first few connections.
+http = httpx.Client(timeout=httpx.Timeout(60, connect=3),
+                    limits=httpx.Limits(max_keepalive_connections=0))
 
 B = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 12, 20, 30]
 QUERY_LAT = Histogram('rag_query_duration_seconds', 'End-to-end /query time', ['outcome'], buckets=B)
@@ -44,14 +47,14 @@ def query(req: QueryRequest):
         elif ret['abstain']:
             answer, citations, abstained = ABSTAIN_MSG, [], True
         else:
-            g = http.post('http://generation:8000/generate', headers=headers,
+            g = http.post('http://generation:8000/generate', headers=headers, timeout=60,
                           json={'query': req.question, 'chunks': ret['chunks']})
             g.raise_for_status()
             gen = g.json()
             gen_ms = (time.perf_counter() - t1) * 1000
             STAGE_LAT.labels('generate').observe(gen_ms / 1000)
             answer, citations = gen['answer'], gen['citations']
-            abstained = "don't have enough information" in answer
+            abstained = 'enough information in the policy documents' in answer
     except httpx.HTTPError as e:
         QUERIES.labels('error').inc()
         QUERY_LAT.labels('error').observe(time.perf_counter() - t0)

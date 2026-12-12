@@ -6,16 +6,17 @@ import uuid
 import httpx
 import redis
 from prometheus_client import Counter, Histogram, start_http_server
-from qdrant_client import QdrantClient, models
+from qdrant_client import models
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from common.logging_setup import get_logger
+from common.qdrant_pool import QdrantPool
 from services.ingestion.chunker import chunk_blocks
 from services.ingestion.parser import parse_pdf
 
 log = get_logger('ingestion-worker')
 r = redis.Redis.from_url(os.environ['REDIS_URL'], socket_timeout=30, health_check_interval=30)
-qd = QdrantClient(url=os.environ['QDRANT_URL'], timeout=300)  # Qdrant can be slow while embedding uses the CPU
+qd = QdrantPool(timeout=300)  # Qdrant can be slow while embedding uses the CPU
 DOCS = Counter('ingest_documents_total', 'Documents processed', ['status'])
 CHUNKS = Counter('ingest_chunks_total', 'Chunks indexed')
 DOC_TIME = Histogram('ingest_document_seconds', 'Time to index one document')
@@ -33,13 +34,13 @@ def embed(texts, rid):
 @retry(stop=stop_after_attempt(4), wait=wait_exponential(min=2, max=20), reraise=True)
 def save_points(collection, points):
     # safe to retry: point IDs are uuid5(doc_id:chunk_index), so a repeat overwrites
-    qd.upsert(collection, points=points, wait=True)
+    qd.call(lambda c: c.upsert(collection, points=points, wait=True))
 
 
 def already_indexed(job) -> bool:
     flt = models.Filter(must=[models.FieldCondition(key='doc_id',
                                                     match=models.MatchValue(value=job['doc_id']))])
-    return qd.count(job['collection'], count_filter=flt, exact=True).count > 0
+    return qd.call(lambda c: c.count(job['collection'], count_filter=flt, exact=True)).count > 0
 
 
 def process(job, rid):

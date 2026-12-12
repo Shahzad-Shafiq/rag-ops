@@ -101,8 +101,9 @@ fig.savefig('eval/results/chart_retrieval.png', dpi=150)
 # Chart 2: Ragas scores of the end-to-end configurations
 rg = [t for t in table if t.get('faithfulness') is not None or t.get('answer_correctness') is not None]
 if rg:
-    metrics = ['faithfulness', 'answer_relevancy', 'answer_correctness']
-    fig, ax = plt.subplots(figsize=(9, 5))
+    metrics = ['faithfulness', 'answer_relevancy', 'answer_correctness', 'llm_ctx_precision', 'llm_ctx_recall']
+    metrics = [m for m in metrics if any(t.get(m) is not None for t in rg)]
+    fig, ax = plt.subplots(figsize=(11, 5))
     w = 0.8 / len(rg)
     for i, t in enumerate(rg):
         ax.bar([j + i * w for j in range(len(metrics))], [t.get(m) or 0 for m in metrics], width=w,

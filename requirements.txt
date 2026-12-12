@@ -2,7 +2,7 @@ fastapi
 uvicorn[standard]
 httpx
 tenacity
-qdrant-client
+qdrant-client==1.13.3
 sentence-transformers==3.3.1
 transformers==4.46.3
 langchain-text-splitters

@@ -13,19 +13,22 @@ x-health: &health
 
 services:
   qdrant-1:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.13.6
+    restart: unless-stopped
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --uri http://qdrant-1:6335
     volumes: [qdrant1:/qdrant/storage]
     ports: ['6333:6333']
   qdrant-2:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.13.6
+    restart: unless-stopped
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --bootstrap http://qdrant-1:6335 --uri http://qdrant-2:6335
     volumes: [qdrant2:/qdrant/storage]
     depends_on: [qdrant-1]
   qdrant-3:
-    image: qdrant/qdrant:latest
+    image: qdrant/qdrant:v1.13.6
+    restart: unless-stopped
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --bootstrap http://qdrant-1:6335 --uri http://qdrant-3:6335
     volumes: [qdrant3:/qdrant/storage]
@@ -40,6 +43,7 @@ services:
 
   redis:
     image: redis:7-alpine
+    restart: unless-stopped
     command: redis-server --appendonly yes
     volumes: [redis:/data]
 
@@ -51,7 +55,6 @@ services:
       start_period: 180s
       retries: 10
     deploy: {replicas: 2, resources: {limits: {cpus: '2', memory: 2g}}}
-    
 
   retrieval:
     <<: *app
@@ -100,21 +103,24 @@ services:
       init-qdrant: {condition: service_completed_successfully}
 
   nginx:
-    image: nginx:alpine
+    image: nginx:1.27-alpine
+    restart: unless-stopped
     ports: ['8080:80']
     volumes: ['./infra/nginx/nginx.conf:/etc/nginx/nginx.conf:ro']
     depends_on: [gateway, ingestion-api]
 
   prometheus:
-    image: prom/prometheus:latest
+    image: prom/prometheus:v3.4.0
+    restart: unless-stopped
     command: [--config.file=/etc/prometheus/prometheus.yml, --storage.tsdb.retention.time=7d, --web.enable-lifecycle]
     volumes: ['./infra/prometheus:/etc/prometheus:ro', 'prometheus:/prometheus']
     ports: ['9090:9090']
 
   grafana:
-    image: grafana/grafana:latest
+    image: grafana/grafana:11.6.0
+    restart: unless-stopped
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_PASSWORD:?set GRAFANA_PASSWORD in .env}
       - GF_AUTH_ANONYMOUS_ENABLED=true
       - GF_AUTH_ANONYMOUS_ORG_ROLE=Viewer
       - GF_USERS_VIEWERS_CAN_EDIT=true
@@ -125,12 +131,14 @@ services:
     ports: ['3000:3000']
 
   loki:
-    image: grafana/loki:latest
+    image: grafana/loki:3.4.2
+    restart: unless-stopped
     command: -config.file=/etc/loki/local-config.yaml
     ports: ['3100:3100']
 
   promtail:
-    image: grafana/promtail:latest
+    image: grafana/promtail:3.4.2
+    restart: unless-stopped
     command: -config.file=/etc/promtail/config.yml
     volumes:
       - ./infra/promtail/config.yml:/etc/promtail/config.yml:ro
@@ -138,6 +146,7 @@ services:
 
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.49.1
+    restart: unless-stopped
     privileged: true
     volumes: ['/:/rootfs:ro', '/var/run:/var/run:ro', '/sys:/sys:ro', '/var/lib/docker/:/var/lib/docker:ro']
 
@@ -148,5 +157,7 @@ services:
     env_file: .env
     working_dir: /app
     volumes: ['./eval:/app/eval']
+    depends_on:
+      embedding: {condition: service_healthy}
 
 volumes: {qdrant1: {}, qdrant2: {}, qdrant3: {}, redis: {}, prometheus: {}, grafana: {}}

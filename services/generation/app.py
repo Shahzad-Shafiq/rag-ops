@@ -13,8 +13,10 @@ from common.service import create_app
 
 app = create_app('generation')
 log = get_logger('generation')
+# Bounded retries: 15 s timeout per call, at most 3 attempts, 1-8 s backoff (worst case about 57 s,
+# below the gateway's 60 s timeout), then HTTP 503.
 client = OpenAI(base_url=os.environ['LLM_BASE_URL'], api_key=os.environ['GROQ_API_KEY'],
-                timeout=30, max_retries=0)
+                timeout=15, max_retries=0)
 MODEL = os.environ['LLM_MODEL']
 PRICE_IN = float(os.environ['LLM_PRICE_INPUT_PER_M'])
 PRICE_OUT = float(os.environ['LLM_PRICE_OUTPUT_PER_M'])
@@ -40,7 +42,7 @@ class GenerateRequest(BaseModel):
 
 
 @retry(retry=retry_if_exception_type((APIConnectionError, APITimeoutError, RateLimitError, InternalServerError)),
-       stop=stop_after_attempt(4), wait=wait_exponential(min=2, max=15), reraise=True)
+       stop=stop_after_attempt(3), wait=wait_exponential(min=1, max=8), reraise=True)
 def call_llm(messages):
     return client.chat.completions.create(model=MODEL, messages=messages,
                                           temperature=0.1, max_tokens=2048,

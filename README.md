@@ -37,7 +37,7 @@ A PNG copy is in `docs/architecture.png`.
 | gateway | `/query`: calls retrieval, then generation; abstains when retrieval finds nothing relevant | 2 | 8000 |
 | retrieval | Embeds the question, searches Qdrant, applies the score threshold | 2 | 8000 |
 | embedding | `nomic-ai/nomic-embed-text-v1.5` (768 dimensions, 8,192-token input) | 2 | 8000 |
-| generation | LLM call with timeout and bounded retries, token and cost metrics, citations | 2 | 8000 |
+| generation | LLM call with a 15 s timeout and at most 3 attempts (1–8 s backoff), token and cost metrics, citations | 2 | 8000 |
 | mock-llm | OpenAI-compatible fake LLM for infrastructure load tests | 1 | 8000 |
 | ingestion-api | Upload or scan PDFs, SHA-256 duplicate check, queue jobs | 1 | 8000 |
 | ingestion-worker | Parse, chunk, embed, upsert into Qdrant | 2 | 9100 (metrics) |
@@ -47,13 +47,13 @@ A PNG copy is in `docs/architecture.png`.
 
 ## Installation and deployment
 
-Prerequisites: Docker Desktop (WSL 2 backend, at least 8 GB memory for Docker), Git, Python 3.10+ (only for the test scripts), a Groq API key. In `.env`, `LLM_MODEL=openai/gpt-oss-20b`; for the Ragas judge also set `JUDGE_BASE_URL`, `JUDGE_MODEL=openai/gpt-oss-120b`, `JUDGE_REASONING_EFFORT=low`, `JUDGE_API_KEY` and `JUDGE_API_KEY_2`.
+Prerequisites: Docker with Docker Compose v2 (Linux server or Docker Desktop with the WSL 2 backend; at least 8 GB memory for the default stack, 16 GB for the 4-replica load tests), Git, Python 3.10+ (only for the test scripts), a Groq API key. Set `GRAFANA_PASSWORD` in `.env` (Compose refuses to start without it). In `.env`, `LLM_MODEL=openai/gpt-oss-20b`; for the Ragas judge also set `JUDGE_BASE_URL`, `JUDGE_MODEL=openai/gpt-oss-120b`, `JUDGE_REASONING_EFFORT=low`, `JUDGE_API_KEY` and `JUDGE_API_KEY_2`.
 
 ```
 git clone https://github.com/Shahzad-Shafiq/rag-ops.git
 cd rag-ops
 cp .env.example .env          # Windows PowerShell: Copy-Item .env.example .env
-# edit .env: put your Groq key in GROQ_API_KEY
+# edit .env: put your Groq key in GROQ_API_KEY and choose GRAFANA_PASSWORD
 docker compose up --build -d
 ```
 
@@ -127,15 +127,15 @@ UBL Insurers policy wordings, downloaded from https://ublinsurers.com/media/poli
 Reproduce:
 
 ```
-python eval/collect.py R_c512_o10_k5 insurance_c512_o10 5 --retrieval-only
-python eval/collect.py A_c512_o10_k5 insurance_c512_o10 5 --limit 12
-docker compose --profile tools run --rm ragas python eval/run_ragas.py A_c512_o10_k5 --limit 12
-python eval/summarize.py
+python3 eval/collect.py R_c512_o10_k5 insurance_c512_o10 5 --retrieval-only
+python3 eval/collect.py A_c512_o10_k5 insurance_c512_o10 5 --sleep 25
+docker compose --profile tools run --rm ragas python eval/run_ragas.py A_c512_o10_k5 --llm-context --max 10 --resume
+python3 eval/summarize.py
 ```
 
 ## Load testing
 
-Locust scripts in `loadtest/`. `loadtest/run_matrix.ps1` runs 1, 10, 25, 50 and 100 users against 1, 2 and 4 replicas using the mock LLM; real-LLM runs are in `loadtest/results/real/`. Results: [`loadtest/results/summary.md`](loadtest/results/summary.md) and `loadtest/results/chart_*.png`. Groq rate limits: [`docs/llm-limits.md`](docs/llm-limits.md).
+Locust scripts in `loadtest/`. `loadtest/run_matrix.sh` (Linux) or `loadtest/run_matrix.ps1` (Windows) runs 1, 10, 25, 50 and 100 users against 1, 2 and 4 replicas using the mock LLM; `loadtest/run_real.sh` runs 1 and 5 users against the real Groq LLM, reported separately in `loadtest/results/real/`. Results: [`loadtest/results/summary.md`](loadtest/results/summary.md) and `loadtest/results/chart_*.png`. Groq rate limits: [`docs/llm-limits.md`](docs/llm-limits.md).
 
 ## Monitoring and alerts
 

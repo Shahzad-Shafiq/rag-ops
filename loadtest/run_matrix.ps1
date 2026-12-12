@@ -1,7 +1,7 @@
-# Runs all 15 load tests: 1, 2 and 4 replicas x 1, 10, 25, 50 and 100 users (about 35 minutes).
+# Runs all 15 load tests: 1, 2 and 4 replicas x 1, 10, 25, 50 and 100 users (about 50 minutes).
 # Start it from the repo root:  powershell -ExecutionPolicy Bypass -File loadtest\run_matrix.ps1
 # The generation service must point at the mock LLM first (see the Day 2 guide).
-$users = 1, 10, 50
+$users = 1, 10, 25, 50, 100
 New-Item -ItemType Directory -Force -Path loadtest/results | Out-Null
 foreach ($r in 1, 2, 4) {
   Write-Host "=== scaling to $r replica(s) ===" -ForegroundColor Cyan
