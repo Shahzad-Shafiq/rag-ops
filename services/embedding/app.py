@@ -24,7 +24,8 @@ def embed(req: EmbedRequest):
     kind = 'query' if req.is_query else 'document'
     prefix = 'search_query: ' if req.is_query else 'search_document: '
     start = time.perf_counter()
-    vecs = model.encode([prefix + t for t in req.texts], batch_size=16,
+    # small batches keep memory bounded for 1,024-token chunks (attention memory grows with length squared)
+    vecs = model.encode([prefix + t for t in req.texts], batch_size=4,
                         normalize_embeddings=True).tolist()
     LATENCY.labels(kind).observe(time.perf_counter() - start)
     TEXTS.labels(kind).inc(len(req.texts))
