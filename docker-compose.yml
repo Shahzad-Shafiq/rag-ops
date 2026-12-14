@@ -17,6 +17,7 @@ services:
   qdrant-1:
     image: qdrant/qdrant:v1.13.6
     restart: unless-stopped
+    ulimits: {nofile: {soft: 65535, hard: 65535}}  # Qdrant keeps many segment files open
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --uri http://qdrant-1:6335
     volumes: [qdrant1:/qdrant/storage]
@@ -24,6 +25,7 @@ services:
   qdrant-2:
     image: qdrant/qdrant:v1.13.6
     restart: unless-stopped
+    ulimits: {nofile: {soft: 65535, hard: 65535}}  # Qdrant keeps many segment files open
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --bootstrap http://qdrant-1:6335 --uri http://qdrant-2:6335
     volumes: [qdrant2:/qdrant/storage]
@@ -31,6 +33,7 @@ services:
   qdrant-3:
     image: qdrant/qdrant:v1.13.6
     restart: unless-stopped
+    ulimits: {nofile: {soft: 65535, hard: 65535}}  # Qdrant keeps many segment files open
     environment: [QDRANT__CLUSTER__ENABLED=true]
     command: ./qdrant --bootstrap http://qdrant-1:6335 --uri http://qdrant-3:6335
     volumes: [qdrant3:/qdrant/storage]
