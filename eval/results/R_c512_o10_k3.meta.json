@@ -1,0 +1,9 @@
+{
+  "name": "R_c512_o10_k3",
+  "collection": "insurance_c512_o10",
+  "top_k": 3,
+  "generate": false,
+  "limit": 0,
+  "chunk_size": 512,
+  "overlap_pct": 10
+}

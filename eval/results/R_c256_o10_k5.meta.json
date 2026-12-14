@@ -1,0 +1,9 @@
+{
+  "name": "R_c256_o10_k5",
+  "collection": "insurance_c256_o10",
+  "top_k": 5,
+  "generate": false,
+  "limit": 0,
+  "chunk_size": 256,
+  "overlap_pct": 10
+}

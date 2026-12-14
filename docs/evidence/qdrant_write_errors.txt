@@ -1,0 +1,15 @@
+qdrant-3-1  | 2026-12-13T15:00:03.710124Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:03.939842Z ERROR collection::update_handler: Failed to flush: Service runtime error: Failed to flush id_tracker mapping: Service runtime error: RocksDB flush_cf error: IO error: While open a file for appending: ./storage/collections/insurance_c256_o10/1/segments/84b67ebe-5dd2-41ec-9ae2-315aa22d36d6/000030.log: Too many open files    
+qdrant-3-1  | 2026-12-13T15:00:04.064742Z ERROR hyper::server::tcp: accept error: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:04.210699Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:04.271555Z ERROR collection::update_handler: Failed to flush: Service runtime error: Failed to flush id_tracker mapping: Service runtime error: RocksDB flush_cf error: IO error: While open a file for appending: ./storage/collections/insurance_c256_o10/0/segments/eb1b8ccb-ea6b-46ef-b38b-d36496e59545/000030.log: Too many open files    
+qdrant-3-1  | 2026-12-13T15:00:04.711275Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:05.065439Z ERROR hyper::server::tcp: accept error: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:05.211857Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:05.712444Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:06.066687Z ERROR hyper::server::tcp: accept error: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T15:00:06.213028Z ERROR actix_server::accept: Error accepting connection: Too many open files (os error 24)
+qdrant-3-1  | 2026-12-13T18:28:32.160880Z ERROR qdrant::common::health: GetConsensusCommit request failed: Error in closure supplied to transport channel pool: status: Unavailable, message: "Failed to connect to http://qdrant-2:6335/, error: transport error", details: [], metadata: MetadataMap { headers: {} }    
+qdrant-3-1  | 2026-12-13T18:28:32.164080Z ERROR qdrant::common::health: GetConsensusCommit request failed: Error in closure supplied to transport channel pool: status: Unavailable, message: "Failed to connect to http://qdrant-1:6335/, error: transport error", details: [], metadata: MetadataMap { headers: {} }    
+qdrant-3-1  | 2026-12-13T18:28:37.651559Z  WARN storage::content_manager::consensus_manager: Failed to apply collection meta operation entry with user error: Bad request: Shard 1 is already involved in transfer 7982310476821261 -> 6456653124355695    
+qdrant-3-1  | 2026-12-13T18:28:37.694422Z  WARN storage::content_manager::consensus_manager: Failed to apply collection meta operation entry with user error: Bad request: Shard 1 is already involved in transfer 7982310476821261 -> 6456653124355695    

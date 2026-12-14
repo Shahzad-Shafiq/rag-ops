@@ -1,0 +1,9 @@
+{
+  "name": "R_c1024_o10_k5",
+  "collection": "insurance_c1024_o10",
+  "top_k": 5,
+  "generate": false,
+  "limit": 0,
+  "chunk_size": 1024,
+  "overlap_pct": 10
+}

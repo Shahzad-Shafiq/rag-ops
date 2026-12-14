@@ -1,0 +1,60 @@
+
+Q: What risks are covered under the motor insurance policy?
+  abstained=False  top_score=0.7331  total_ms=733.9
+  - Accidental external means of loss or damage to the Motor Car or its accessories [5]   - Fire, external explosion, self‑ignition, lightning or frost [5]   - Burglary, house‑breaking or theft [5]   - Malicious act [5]   - Riot or strike [5]   - Flood, hail, wind, hurricane, cyclone, tornado or typho
+  citations: [{'ref': 5, 'file_name': 'motor_private_car.pdf', 'page': 1, 'section': 'Limit E D', 'cited_by_model': True}]
+  request_id: a87a87cabee1c5549f75e086538bde67
+
+Q: What are the major exclusions under the home insurance policy?
+  abstained=False  top_score=0.6593  total_ms=720.0
+  - Loss or damage caused by riot, strike or related abnormal conditions is excluded. [1][4]   - Loss or damage caused by impact with road vehicles, horses or cattle under the insured’s control is excluded. [3]   - Goods held in trust or on commission are excluded. [1][4]   - Bullion or unset precious
+  citations: [{'ref': 1, 'file_name': 'home_householder.pdf', 'page': 8, 'section': 'Riot And Strike Endorsement', 'cited_by_model': True}, {'ref': 2, 'file_name': 'home_householder.pdf', 'page': 11, 'section': 'Form A', 'cited_by_model': True}, {'ref': 3, 'file_name': 'home_householder.pdf', 'page': 6, 'section': 'Special Conditions', 'cited_by_model': True}, {'ref': 4, 'file_name': 'home_householder.pdf', 'page': 10, 'section': 'Riot And Strike Endorsement', 'cited_by_model': True}]
+  request_id: 2c75d1362eead1d488eb68ea6ce98541
+
+Q: Does international travel insurance cover medical emergencies?
+  abstained=False  top_score=0.7564  total_ms=484.2
+  Yes. The policy lists a number of medical‑related benefits that cover emergencies, such as emergency medical evacuation, medically supervised repatriation, hospital admission guarantee, and medical monitoring for hospitalized members. [1]
+  citations: [{'ref': 1, 'file_name': 'travel_international.pdf', 'page': 22, 'section': 'General', 'cited_by_model': True}]
+  request_id: 5316f8cb72070039cc7cbaf891f10000
+
+Q: What documents are required to submit a motor insurance claim?
+  abstained=True  top_score=0.7149  total_ms=677.8
+  I don't have enough information in the policy documents to answer that.
+  citations: []
+  request_id: 4139996568f395ac007a64dbdc5b467d
+
+Q: Does motor insurance cover damage caused by flooding?
+  abstained=False  top_score=0.7537  total_ms=419.6
+  Yes. The policy covers damage caused by flood as one of the listed perils under Section 1, Clause f. [5]
+  citations: [{'ref': 5, 'file_name': 'motor_private_car.pdf', 'page': 1, 'section': 'Limit E D', 'cited_by_model': True}]
+  request_id: 5c1ce2bbf62039932f663695ecfdcd89
+
+Q: What is the difference between domestic and international travel insurance coverage?
+  abstained=False  top_score=0.6906  total_ms=883.5
+  - Domestic travel insurance covers trips that stay within the insured’s usual city of residence and is limited to a maximum duration of 7 days per covered trip. The policy defines terms such as “Accident,” “Accidental death,” and “Checked‑in baggage” specifically for domestic air travel. [4]   - Int
+  citations: [{'ref': 1, 'file_name': 'travel_international.pdf', 'page': 6, 'section': 'General', 'cited_by_model': True}, {'ref': 3, 'file_name': 'travel_international.pdf', 'page': 3, 'section': 'General', 'cited_by_model': True}, {'ref': 4, 'file_name': 'travel_domestic.pdf', 'page': 1, 'section': 'General', 'cited_by_model': True}, {'ref': 5, 'file_name': 'travel_international.pdf', 'page': 21, 'section': 'General', 'cited_by_model': True}]
+  request_id: 653d3dd8d2a4bd49a4a51dab7f83a9b8
+
+Q: Under what circumstances can an insurance claim be rejected?
+  abstained=False  top_score=0.7554  total_ms=1311.0
+  - A claim may be rejected if it is found to be fraudulent, or if a false statement or declaration is made, or if fraudulent means or devices are used to obtain a benefit. [5]   - If a claim is rejected and no court action or suit is commenced within twelve months after the rejection, all benefits un
+  citations: [{'ref': 2, 'file_name': 'health_domestic.pdf', 'page': 2, 'section': 'Conditions', 'cited_by_model': True}, {'ref': 5, 'file_name': 'travel_domestic.pdf', 'page': 11, 'section': 'General', 'cited_by_model': True}]
+  request_id: 832ceb8b179f103c1781b1bf10e35cad
+
+Q: Does home insurance cover theft? What conditions apply?
+  abstained=False  top_score=0.7329  total_ms=811.3
+  - Home insurance does cover theft that occurs by actual forcible and violent entry onto the insured premises, or by a person who is not an employee, and the loss is paid up to the market value at the time of loss or the net repair cost, whichever is lower, but not exceeding the sum insured for any o
+  citations: [{'ref': 1, 'file_name': 'home_householder.pdf', 'page': 8, 'section': 'Riot And Strike Endorsement', 'cited_by_model': True}, {'ref': 2, 'file_name': 'home_householder.pdf', 'page': 10, 'section': 'Riot And Strike Endorsement', 'cited_by_model': True}, {'ref': 4, 'file_name': 'home_householder.pdf', 'page': 12, 'section': 'Burglary And House Breaking Endorsement', 'cited_by_model': True}]
+  request_id: 7ecf32c9178a3a5c3dd545b274baf961
+
+Q: Does travel insurance cover damage to a spacecraft?
+  abstained=True  top_score=0.7013  total_ms=460.9
+  I don't have enough information in the policy documents to answer that.
+  citations: []
+  request_id: e91f5b864cb5b65f1bfe179f0ae9d12f
+
+Q: What is the price of Bitcoin today?
+  abstained=True  top_score=0.5407  total_ms=97.1
+  I don't have enough information in the policy documents to answer that.
+  citations: []
+  request_id: 7198a3447838fdba81de431cf7d251b9
