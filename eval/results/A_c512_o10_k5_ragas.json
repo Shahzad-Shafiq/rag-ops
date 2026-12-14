@@ -1,0 +1,11 @@
+{
+  "name": "A_c512_o10_k5",
+  "n": 10,
+  "judge": "openai/gpt-oss-120b",
+  "faithfulness": 0.65,
+  "faithfulness_failed": 0,
+  "answer_relevancy": 0.6301,
+  "answer_relevancy_failed": 0,
+  "answer_correctness": 0.5555,
+  "answer_correctness_failed": 1
+}
