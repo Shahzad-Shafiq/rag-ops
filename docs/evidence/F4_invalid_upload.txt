@@ -1,0 +1,5 @@
+{"file":"fake.pdf","status":"queued","file_hash":"7fce31ddb7cf8b0a6deb1e709be59c0218a2b533e84cd546c03987181b497a5c"}ingestion-worker-1  | {"timestamp": "2026-12-14 20:36:41,938", "level": "ERROR", "service": "ingestion-worker", "request_id": "396029ed-3bbe-4b01-a2bd-8e46681fbff4", "message": "ingestion failed", "file_name": "fake.pdf", "error": "Failed to open file '/data/inbox/fake.pdf' as type pdf.", "error_type": "FileDataError", "error_module": "pymupdf"}
+1
+NAME                         IMAGE                                                                     COMMAND                  SERVICE            CREATED          STATUS          PORTS
+rag-ops-ingestion-worker-1   sha256:981f6dbc2ddfc4deb1ec2873a626aed13820f1a63e75b6c4f6565629b5a2b103   "python -m services.…"   ingestion-worker   31 minutes ago   Up 30 minutes   
+rag-ops-ingestion-worker-2   sha256:981f6dbc2ddfc4deb1ec2873a626aed13820f1a63e75b6c4f6565629b5a2b103   "python -m services.…"   ingestion-worker   31 minutes ago   Up 30 minutes   
