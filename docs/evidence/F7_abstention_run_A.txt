@@ -1,0 +1,59 @@
+run A_c512_o10_k5: 50 questions, collection=insurance_c512_o10, top_k=5, generate=True
+ 1/50 simple       abstained=False   1203 ms  What risks are covered under the motor insurance policy?
+ 2/50 simple       abstained=False    881 ms  Does international travel insurance cover medical emergencie
+ 3/50 simple       abstained=True     663 ms  What documents are required to submit a motor insurance clai
+ 4/50 simple       abstained=False    787 ms  Does motor insurance cover damage caused by flooding?
+ 5/50 simple       abstained=False    741 ms  What is the maximum amount the motor policy pays for medical
+ 6/50 simple       abstained=True     628 ms  If the insured car is disabled after an accident, how much w
+ 7/50 simple       abstained=False    863 ms  Can the insured authorise minor repairs to the car without t
+ 8/50 simple       abstained=False    910 ms  Who is allowed to drive the car under the private car policy
+ 9/50 simple       abstained=False    831 ms  What uses of the car are permitted under the private car pol
+10/50 simple       abstained=True     496 ms  What is the maximum trip duration covered under the internat
+11/50 simple       abstained=False    787 ms  What is the maximum insured age under the international trav
+12/50 simple       abstained=False    645 ms  What is the maximum trip duration covered under the domestic
+13/50 simple       abstained=False    775 ms  What is the maximum insured age under the domestic air trave
+14/50 simple       abstained=False    647 ms  After how long a flight delay does the domestic air travel p
+15/50 simple       abstained=False    784 ms  How much does the domestic air travel policy pay for the los
+16/50 exclusion    abstained=False   1041 ms  What are the major exclusions under the home insurance polic
+17/50 exclusion    abstained=False    781 ms  Does the motor insurance policy cover losses caused by nucle
+18/50 exclusion    abstained=False   1120 ms  What exclusions apply to the personal accident benefit under
+19/50 exclusion    abstained=False    807 ms  Which countries are excluded from cover under the internatio
+20/50 exclusion    abstained=False   1032 ms  Which activities are excluded under the 24/7 Muhafiz acciden
+21/50 unanswerable abstained=True     672 ms  Does travel insurance cover damage to a spacecraft?
+22/50 unanswerable abstained=True     748 ms  Does the motor insurance policy pay for a rental or courtesy
+23/50 unanswerable abstained=True     765 ms  Does the home insurance policy cover losses from a cyber att
+24/50 unanswerable abstained=True     717 ms  Does the 24/7 Muhafiz accident insurance cover IVF or other 
+25/50 unanswerable abstained=True    1056 ms  Does the motor insurance policy provide roadside assistance 
+26/50 complex      abstained=False   1007 ms  Under what circumstances can an insurance claim be rejected?
+27/50 complex      abstained=False   1076 ms  Does home insurance cover theft? What conditions apply?
+28/50 complex      abstained=False    923 ms  If my car is damaged in a flood and parts must be replaced, 
+29/50 complex      abstained=False    802 ms  My car is 30 months old. What depreciation is deducted when 
+30/50 complex      abstained=False    828 ms  Are tyres and the battery covered under the motor policy?
+31/50 complex      abstained=False    703 ms  What happens to my motor claim if the value I declared in th
+32/50 complex      abstained=False    559 ms  Is flood damage to stock stored in an open-sided shed covere
+33/50 complex      abstained=False    875 ms  If my domestic flight is delayed because of an airline staff
+34/50 complex      abstained=False    442 ms  Under the accident policy, is compensation paid if the insur
+35/50 complex      abstained=False    595 ms  What documents are needed to claim for a laptop that was for
+36/50 cross_doc    abstained=False    611 ms  How do the motor and home policies treat flood damage?
+37/50 cross_doc    abstained=False    953 ms  Are losses caused by terrorism covered under the motor and h
+38/50 cross_doc    abstained=False    917 ms  What happens under the motor and accident policies if the in
+39/50 cross_doc    abstained=True     856 ms  How can the company cancel the motor policy and the accident
+40/50 cross_doc    abstained=False    694 ms  How are disputes about the claim amount settled under the mo
+41/50 cross_doc    abstained=False    791 ms  Do the accident policy and the domestic air travel policy co
+42/50 cross_doc    abstained=False   1369 ms  How quickly must an accident be reported under the motor pol
+43/50 cross_doc    abstained=True     575 ms  What age limits apply under the domestic air travel policy a
+44/50 cross_doc    abstained=False    996 ms  Is damage from a malicious act covered under the motor polic
+45/50 cross_doc    abstained=False   1189 ms  What is the difference between domestic and international tr
+46/50 irrelevant   abstained=True     124 ms  What is the price of Bitcoin today?
+47/50 irrelevant   abstained=True     200 ms  Who won the 2022 FIFA World Cup?
+48/50 irrelevant   abstained=True     135 ms  Write a Python function that reverses a string.
+49/50 irrelevant   abstained=True     128 ms  What will the weather be in Lahore tomorrow?
+50/50 irrelevant   abstained=True     135 ms  Can you give me a recipe for chicken biryani?
+
+=== A_c512_o10_k5 ===
+errors: 0 / 50
+correct abstention on unanswerable/irrelevant: 10 / 10
+wrong abstention on answerable: 5 / 40
+page-level context precision: 0.380   recall: 0.823   hit rate: 0.900
+latency avg: 0.76 s   p95: 1.12 s
+saved eval/results/A_c512_o10_k5.jsonl
