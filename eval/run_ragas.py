@@ -51,6 +51,8 @@ p.add_argument('--workers', type=int, default=2)
 p.add_argument('--max', type=int, default=0, help='score at most N new questions in this call')
 p.add_argument('--resume', action='store_true',
                help='keep questions already scored in <name>_ragas.csv and score only the rest')
+p.add_argument('--retry-failed', action='store_true',
+               help='with --resume: score again the questions whose metrics failed (empty) last time')
 p.add_argument('--key-var', default='JUDGE_API_KEY',
                help='name of the .env variable that holds the judge key (JUDGE_API_KEY or JUDGE_API_KEY_2)')
 a = p.parse_args()
@@ -69,6 +71,10 @@ csv_path = 'eval/results/%s_ragas.csv' % a.name
 previous = None
 if a.resume and os.path.exists(csv_path):
     previous = pd.read_csv(csv_path)
+    if a.retry_failed:
+        metric_cols = [c for c in ('faithfulness', 'answer_relevancy', 'answer_correctness',
+                                   'llm_context_precision_with_reference', 'context_recall') if c in previous]
+        previous = previous[previous[metric_cols].notna().all(axis=1)]
     done_ids = set(previous['id'])
     rows = [r for r in rows if r['id'] not in done_ids]
     print('resume: %d questions already scored, %d left' % (len(done_ids), len(rows)))

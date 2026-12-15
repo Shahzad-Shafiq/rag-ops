@@ -19,6 +19,11 @@ def mean(xs):
     return round(statistics.mean(xs), 3) if xs else None
 
 
+def server_s(r):
+    total = (r.get('latency_ms') or {}).get('total')
+    return total / 1000 if total is not None else r.get('latency_s')
+
+
 def p95(xs):
     xs = sorted(x for x in xs if x is not None)
     return round(xs[int(0.95 * (len(xs) - 1))], 3) if xs else None
@@ -44,8 +49,11 @@ for meta_path in sorted(glob.glob('eval/results/*.meta.json')):
         'abstain_ok': '%d/%d' % (sum(bool(r['abstained']) for r in neg), len(neg)) if neg else '',
         'false_abstain': '%d/%d' % (sum(bool(r['abstained']) for r in pos), len(pos)) if pos else '',
         'retrieval_ms': mean((r.get('latency_ms') or {}).get('embed_retrieve') for r in ok),
-        'avg_latency_s': mean(r['latency_s'] for r in ok) if meta['generate'] else None,
-        'p95_latency_s': p95(r['latency_s'] for r in ok) if meta['generate'] else None,
+        # server-side end-to-end time of the successful request (excludes the client's 30 s waits
+        # after a rate-limited attempt, which collect.py's wall-clock latency_s includes)
+        'avg_latency_s': mean(server_s(r) for r in ok) if meta['generate'] else None,
+        'p95_latency_s': p95(server_s(r) for r in ok) if meta['generate'] else None,
+        'client_retries': sum(1 for r in ok if r['latency_s'] > 25) if meta['generate'] else None,
     }
     ragas_path = 'eval/results/%s_ragas.json' % meta['name']
     if os.path.exists(ragas_path):
@@ -56,6 +64,19 @@ for meta_path in sorted(glob.glob('eval/results/*.meta.json')):
         line['answer_correctness'] = rg.get('answer_correctness')
         line['llm_ctx_precision'] = rg.get('llm_context_precision_with_reference')
         line['llm_ctx_recall'] = rg.get('context_recall')
+        # the same Ragas scores over the questions the system actually answered (false abstentions
+        # score ~0 on every metric, so the two views separate answer quality from refusals)
+        csv_path = 'eval/results/%s_ragas.csv' % meta['name']
+        if os.path.exists(csv_path):
+            import pandas as pd
+            d = pd.read_csv(csv_path)
+            refused = {r['id'] for r in rows if r.get('abstained')}
+            d = d[~d['id'].isin(refused)]
+            line['answered_n'] = len(d)
+            for col, short in [('faithfulness', 'faith_answered'), ('answer_relevancy', 'relev_answered'),
+                               ('answer_correctness', 'correct_answered')]:
+                if col in d:
+                    line[short] = round(float(d[col].mean()), 3) if d[col].notna().any() else None
     table.append(line)
 
 if not table:
@@ -63,7 +84,8 @@ if not table:
 
 cols = ['config', 'chunk', 'overlap_%', 'top_k', 'mode', 'questions', 'errors', 'ctx_precision', 'ctx_recall',
         'hit_rate', 'abstain_ok', 'false_abstain', 'retrieval_ms', 'avg_latency_s', 'p95_latency_s',
-        'ragas_n', 'faithfulness', 'answer_relevancy', 'answer_correctness', 'llm_ctx_precision', 'llm_ctx_recall']
+        'client_retries', 'ragas_n', 'faithfulness', 'answer_relevancy', 'answer_correctness', 'llm_ctx_precision',
+        'llm_ctx_recall', 'answered_n', 'faith_answered', 'relev_answered', 'correct_answered']
 cols = [c for c in cols if any(t.get(c) not in (None, '') for t in table)]
 
 
