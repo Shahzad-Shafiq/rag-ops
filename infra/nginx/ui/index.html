@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Policy Q&amp;A</title>
+<style>
+  :root { --ink:#1d2430; --muted:#5d6675; --line:#dde2ea; --bg:#f6f7f9; --accent:#2457c5; --warn:#9a5b00; --warnbg:#fff4e0; --err:#b3261e; --errbg:#fdecea; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:16px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--ink); background:var(--bg); }
+  main { max-width:760px; margin:0 auto; padding:32px 20px 60px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  .sub { color:var(--muted); margin:0 0 24px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:20px; margin-bottom:16px; }
+  label { font-weight:600; display:block; margin-bottom:6px; }
+  textarea { width:100%; min-height:96px; padding:10px 12px; font:inherit; border:1px solid var(--line); border-radius:8px; resize:vertical; }
+  textarea:focus, select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { display:flex; gap:12px; align-items:center; margin-top:12px; flex-wrap:wrap; }
+  select { font:inherit; padding:7px 8px; border:1px solid var(--line); border-radius:8px; background:#fff; }
+  button { font:inherit; font-weight:600; padding:9px 20px; border:0; border-radius:8px; background:var(--accent); color:#fff; cursor:pointer; }
+  button:disabled { opacity:.55; cursor:default; }
+  .hint { color:var(--muted); font-size:14px; margin-left:auto; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .chip { background:#eef2f8; color:var(--ink); font-weight:400; font-size:14px; padding:5px 10px; }
+  .answer { white-space:pre-wrap; margin:0; }
+  .badge { display:inline-block; font-size:13px; font-weight:600; padding:2px 8px; border-radius:6px; margin-bottom:10px; }
+  .ok { background:#e6f4ea; color:#1b6e2a; }
+  .abstain { background:var(--warnbg); color:var(--warn); }
+  .error { background:var(--errbg); color:var(--err); border-color:#f3c2bd; }
+  h2 { font-size:15px; margin:18px 0 8px; }
+  ul { margin:0; padding-left:20px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); }
+  th { color:var(--muted); font-weight:600; }
+  .meta { color:var(--muted); font-size:13px; margin-top:16px; word-break:break-all; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Insurance Policy Q&amp;A</h1>
+  <p class="sub">Ask a question about the UBL Insurers policy documents. Answers come only from the documents, with the file and page they came from.</p>
+
+  <div class="card">
+    <label for="q">Your question</label>
+    <textarea id="q" maxlength="1000" placeholder="e.g. Does motor insurance cover damage caused by flooding?"></textarea>
+    <div class="row">
+      <label for="k" style="margin:0;font-weight:400">Passages to use</label>
+      <select id="k"><option>3</option><option selected>5</option><option>10</option></select>
+      <button id="ask">Ask</button>
+      <span class="hint">Ctrl + Enter to send</span>
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+
+  <div class="card hidden" id="result"></div>
+</main>
+
+<script>
+const samples = [
+  'What risks are covered under the motor insurance policy?',
+  'What are the major exclusions under the home insurance policy?',
+  'Does international travel insurance cover medical emergencies?',
+  'Does motor insurance cover damage caused by flooding?',
+  'Does home insurance cover theft? What conditions apply?'
+];
+const q = document.getElementById('q'), k = document.getElementById('k');
+const btn = document.getElementById('ask'), out = document.getElementById('result');
+
+for (const s of samples) {
+  const b = document.createElement('button');
+  b.className = 'chip'; b.type = 'button'; b.textContent = s;
+  b.onclick = () => { q.value = s; ask(); };
+  document.getElementById('chips').appendChild(b);
+}
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function showError(msg) {
+  out.className = 'card error';
+  out.innerHTML = '<strong>Something went wrong.</strong> ' + esc(msg);
+}
+
+async function ask() {
+  const question = q.value.trim();
+  if (!question) { q.focus(); return; }
+  btn.disabled = true; btn.textContent = 'Asking...';
+  out.className = 'card'; out.innerHTML = '<span style="color:var(--muted)">Searching the policy documents...</span>';
+  try {
+    const res = await fetch('/query', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({question, top_k: Number(k.value)})
+    });
+    if (res.status === 429) return showError('Too many questions in a short time. Please wait a minute and try again.');
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).detail || ''; } catch (e) {}
+      return showError(detail || ('The server answered with status ' + res.status + '.'));
+    }
+    render(await res.json());
+  } catch (e) {
+    showError('Could not reach the server. Check that the system is running.');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Ask';
+  }
+}
+
+function render(r) {
+  const badge = r.abstained
+    ? '<span class="badge abstain">Not found in the documents</span>'
+    : '<span class="badge ok">Answer</span>';
+  let html = badge + '<p class="answer">' + esc(r.answer) + '</p>';
+
+  if (r.citations && r.citations.length) {
+    html += '<h2>Sources cited</h2><ul>' + r.citations.map(c =>
+      '<li>[' + esc(c.ref) + '] ' + esc(c.file_name) + ', page ' + esc(c.page) +
+      (c.section ? ' (' + esc(c.section) + ')' : '') + '</li>').join('') + '</ul>';
+  }
+  if (r.retrieved && r.retrieved.length) {
+    html += '<h2>Passages retrieved</h2><table><tr><th>#</th><th>File</th><th>Page</th><th>Score</th></tr>' +
+      r.retrieved.map((x, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(x.file_name) + '</td><td>' +
+        esc(x.page) + '</td><td>' + Number(x.score).toFixed(3) + '</td></tr>').join('') + '</table>';
+  }
+  const l = r.latency_ms || {};
+  html += '<div class="meta">Time: ' + esc(l.total) + ' ms (search ' + esc(l.embed_retrieve) +
+    ' ms, answer ' + esc(l.generate) + ' ms) &middot; Request ID: ' + esc(r.request_id) + '</div>';
+  out.innerHTML = html;
+}
+
+btn.onclick = ask;
+q.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) ask(); });
+</script>
+</body>
+</html>
